@@ -144,3 +144,14 @@ def test_model_and_history_are_saved_atomically(client, monkeypatch):
     monkeypatch.undo()
     # bez wpisu w historii nie ma też modelu
     assert client.get("/api/models").json()["total"] == 0
+
+
+def test_history_is_not_mixed_when_a_model_is_deleted_and_another_created(client):
+    # W SQLite bez AUTOINCREMENT nowy model dostałby ten sam identyfikator co usunięty i odziedziczył jego historię
+    first = create(client, name="pierwszy")
+    client.delete(f"/api/models/{first}")
+    second = create(client, name="drugi")
+    assert second != first
+    entries = history(client, second)
+    assert [e["action"] for e in entries] == ["created"]
+    assert entries[0]["model_name"] == "drugi"
