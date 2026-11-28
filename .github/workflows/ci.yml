@@ -5,6 +5,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      demo_failure:
+        description: "Uruchom celowo nieudany test E2E (pokaz zrzutu ekranu, nagrania wideo i śladu w artefaktach)"
+        type: boolean
+        default: false
 
 # Minimalne uprawnienia tokenu: tylko odczyt kodu
 permissions:
@@ -66,6 +72,20 @@ jobs:
       - uses: actions/checkout@v7
       - name: Budowanie obrazu (bez publikacji)
         run: docker build --tag model-manager-frontend:ci frontend
+      # Uruchamiamy kontener i sprawdzamy odpowiedzi nginx: sonda stanu, wersja i nagłówki bezpieczeństwa
+      - name: Test uruchomieniowy kontenera (nagłówki bezpieczeństwa)
+        run: |
+          docker run -d --name web -p 8080:80 -e BACKEND_URL=http://127.0.0.1:9 model-manager-frontend:ci
+          for i in $(seq 1 30); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
+          headers=$(curl -sSI http://localhost:8080/)
+          echo "$headers"
+          echo "$headers" | grep -qi '^strict-transport-security:'
+          echo "$headers" | grep -qi '^x-content-type-options: nosniff'
+          echo "$headers" | grep -qi '^x-frame-options: deny'
+          curl -fsS http://localhost:8080/version.json | grep -q '"version":"dev"'
+      - name: Logi kontenera (po błędzie)
+        if: failure()
+        run: docker logs web
 
   docker-backend:
     name: Obraz Docker back-endu
@@ -87,6 +107,64 @@ jobs:
       - name: Logi kontenera (po błędzie)
         if: failure()
         run: docker logs api
+
+  e2e:
+    name: Testy E2E i API (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Instalacja zależności back-endu
+        run: pip install -r backend/requirements.txt
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            e2e/package-lock.json
+      - name: Instalacja zależności front-endu
+        working-directory: frontend
+        run: npm ci
+      - name: Instalacja zależności testów E2E
+        working-directory: e2e
+        run: npm ci
+      - name: Instalacja przeglądarki Chromium (Playwright)
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+      # Testy same uruchamiają back-end (z tymczasową bazą SQLite) i zbudowany front-end.
+      # Przeglądarka działa w trybie bezgłowym (headless). Zrzuty ekranu, wideo i ślady powstają tylko dla nieudanych testów.
+      - name: Testy API i E2E
+        working-directory: e2e
+        env:
+          CI: "true"
+          E2E_DEMO_FAILURE: ${{ inputs.demo_failure && '1' || '' }}
+        run: npx playwright test
+      - name: Podsumowanie wyników w przebiegu
+        if: ${{ !cancelled() }}
+        working-directory: e2e
+        run: node scripts/junit-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+      - name: Zapis raportu HTML
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Zapis zrzutów ekranu, nagrań wideo i śladów (tylko dla błędów)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-wyniki-testow
+          path: e2e/test-results
+          retention-days: 14
+          if-no-files-found: ignore
 
   secrets:
     name: Skanowanie sekretów
@@ -121,4 +199,7 @@ jobs:
           node-version: 22
       - name: Audyt zależności Node.js (npm audit, próg high)
         working-directory: frontend
+        run: npm audit --audit-level=high
+      - name: Audyt zależności testów E2E (npm audit, próg high)
+        working-directory: e2e
         run: npm audit --audit-level=high

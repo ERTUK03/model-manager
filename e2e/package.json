@@ -1,0 +1,19 @@
+{
+  "name": "model-manager-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Testy API i E2E (Playwright) dla aplikacji Model Manager",
+  "scripts": {
+    "test": "playwright test",
+    "test:api": "playwright test --project=api",
+    "test:ui": "playwright test --project=ui",
+    "test:headed": "playwright test --project=ui --headed",
+    "test:debug": "playwright test --project=ui --debug",
+    "report": "playwright show-report playwright-report",
+    "install:browsers": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}
