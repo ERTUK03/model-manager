@@ -7,10 +7,12 @@ COPY . .
 
 # Zmienne Vite są wbudowywane w kod podczas budowania
 ARG VITE_API_URL=/api
-ARG VITE_USE_MOCK=false
 ENV VITE_API_URL=$VITE_API_URL
-ENV VITE_USE_MOCK=$VITE_USE_MOCK
-RUN npm run build
+# Wersja (skrót commita) trafia do interfejsu oraz do pliku /version.json, który sprawdza healthcheck po wdrożeniu
+ARG VITE_APP_VERSION=dev
+ENV VITE_APP_VERSION=$VITE_APP_VERSION
+RUN npm run build \
+    && printf '{"version":"%s"}\n' "$VITE_APP_VERSION" > dist/version.json
 
 # --- Etap 2: serwowanie przez nginx ---
 FROM nginx:alpine

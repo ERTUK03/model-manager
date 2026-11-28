@@ -3,12 +3,49 @@
 server {
     listen 80;
     server_name _;
+    # Nie ujawniaj wersji serwera
+    server_tokens off;
 
     root /usr/share/nginx/html;
     index index.html;
 
-    # Zapytania do API trafiają do back-endu (prywatna podsieć)
+    # Nagłówki bezpieczeństwa. Szyfrowanie (HTTPS) kończy ingress Azure Container Apps, który przekierowuje HTTP na HTTPS.
+    # HSTS każe przeglądarce używać wyłącznie HTTPS przy kolejnych odwiedzinach.
+    # Uwaga: add_header w location zastępuje nagłówki serwera, dlatego w lokalizacjach używamy dyrektywy expires.
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    # Sonda stanu kontenera (nie dotyka back-endu)
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # Wersja wdrożonego front-endu: zawsze sprawdzana na serwerze (sprawdza ją healthcheck po wdrożeniu)
+    location = /version.json {
+        expires -1;
+    }
+
+    # Po nowym wdrożeniu przeglądarka ma od razu pobrać nową wersję aplikacji
+    location = /index.html {
+        expires -1;
+    }
+
+    # Pliki z hashem w nazwie nigdy się nie zmieniają, więc można je trzymać w pamięci podręcznej bardzo długo
+    location /assets/ {
+        expires 1y;
+    }
+
+    # Zapytania do API trafiają do back-endu (ingress wewnętrzny)
     location /api/ {
+        # Przesyłanie plików modeli. Limit musi być nie mniejszy niż MAX_UPLOAD_MB back-endu
+        client_max_body_size 250m;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+
         proxy_pass ${BACKEND_URL};
         proxy_http_version 1.1;
         proxy_ssl_server_name on;
