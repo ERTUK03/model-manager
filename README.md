@@ -1,3 +1,4 @@
+
 # Model Manager
 
 Aplikacja webowa do zarządzania katalogiem zapisanych modeli uczenia maszynowego. Zalogowany użytkownik przegląda listę modeli i sprawdza ich szczegóły (framework, wersja, metryki, status), wyszukuje je, filtruje i sortuje, a administrator dodaje, edytuje i usuwa wpisy oraz wgrywa pliki modeli. Zalogowani użytkownicy pobierają te pliki na swój komputer. Każda zmiana modelu trafia do historii.
@@ -243,6 +244,95 @@ Dashboard w portalu Azure pokazuje: zużycie procesora i pamięci kontenera back
 ### Alert budżetowy
 
 Miesięczny budżet z powiadomieniami e-mail dla zespołu: progi 50%, 80% i 100% wydatków oraz 100% prognozy (`06-budget-alerts.sh` albo Cost Management, Budgets).
+
+## Testy automatyczne
+
+Projekt ma cztery warstwy testów. Dwie ostatnie (Playwright) sprawdzają działającą aplikację z zewnątrz, tak jak użytkownik lub klient API.
+
+| Warstwa | Narzędzie | Gdzie | Co sprawdza | Uruchomienie |
+|---|---|---|---|---|
+| Jednostkowe i API w procesie | pytest | `backend/tests` | endpointy, statusy HTTP, uprawnienia, walidacja, historia, pliki, logi | `cd backend && pytest` |
+| Jednostkowe front-endu | Vitest | `frontend/src` | walidacja formularzy, parametry listy, opis historii | `cd frontend && npm test` |
+| **Testy API** (czarna skrzynka) | Playwright | `e2e/tests/api` | REST API uruchomionej aplikacji: statusy, nagłówki, format błędów, uprawnienia | `cd e2e && npm run test:api` |
+| **Scenariusze E2E** (interfejs) | Playwright, Chromium | `e2e/tests/ui` | kluczowe ścieżki użytkownika w przeglądarce | `cd e2e && npm run test:ui` |
+
+### Testy API (`e2e/tests/api`)
+
+| Plik | Sprawdzane |
+|---|---|
+| `health.spec.ts` | `/api/health` (200, wersja), `/api/health/ready` (baza), nagłówek `X-Request-ID`, dokumentacja OpenAPI i Swagger |
+| `auth.spec.ts` | rejestracja (201, 409, 400), brak możliwości nadania roli admina, logowanie (200, 401 z `WWW-Authenticate`), `/auth/me` (poprawny, brakujący i sfałszowany token) |
+| `models.spec.ts` | pełny cykl CRUD (201, 200, 204, 404), lista z paginacją, filtrami, wyszukiwaniem i sortowaniem, historia zmian, błędy walidacji (400) |
+| `permissions.spec.ts` | 401 dla niezalogowanych, 403 dla zwykłego użytkownika przy zapisie, dziennik zmian tylko dla admina |
+| `headers.spec.ts` | `X-Request-ID` także w błędach, wyłączony CORS dla obcych domen, dostęp do API przez proxy front-endu |
+
+Nagłówki bezpieczeństwa nginx (HSTS, `X-Content-Type-Options`, `X-Frame-Options`) sprawdza osobno job „Obraz Docker front-endu” w CI, bo działają tylko w obrazie z nginx.
+
+### Scenariusze E2E (`e2e/tests/ui`)
+
+| Plik | Ścieżka użytkownika |
+|---|---|
+| `auth.spec.ts` | przekierowanie niezalogowanego na logowanie, walidacja formularzy, błędne dane, rejestracja z automatycznym logowaniem, zajęty adres, wylogowanie, sesja po odświeżeniu |
+| `models-admin.spec.ts` | **pełna ścieżka administratora**: logowanie, pusty formularz z błędami, dodanie modelu, wpis w historii, edycja statusu, różnica pól w historii, wyszukiwanie i filtrowanie (stan w adresie URL), usunięcie po potwierdzeniu |
+| `permissions.spec.ts` | zwykły użytkownik nie widzi akcji zapisu i dostaje „Brak uprawnień” pod adresami admina, administrator widzi dziennik zmian |
+| `version.spec.ts` | stopka pokazuje wersję aplikacji |
+
+Poza zakresem testów E2E są wgrywanie i pobieranie plików (wymagają emulatora magazynu, pokrywa je pytest z atrapą magazynu) oraz testy na środowisku produkcyjnym.
+
+### Uruchomienie lokalne
+
+Wymagania: Node.js 22.12 lub nowszy, Python z zależnościami back-endu w `backend/.venv` (`pip install -r requirements.txt`) i zależności front-endu (`cd frontend && npm install`).
+
+```powershell
+cd e2e
+npm install
+npx playwright install chromium     # jednorazowo: pobiera przeglądarkę testową
+npm test                            # testy API i E2E
+npm run report                      # otwiera raport HTML
+```
+
+Testy same uruchamiają potrzebne usługi: back-end z **tymczasową bazą SQLite** (nie dotykają Twojej bazy ani `backend/.env`) na porcie 8100 oraz zbudowany front-end na porcie 4173 z proxy `/api`. Dane każdego testu są unikalne, a testy idą kolejno.
+
+| Polecenie | Działanie |
+|---|---|
+| `npm run test:api` / `npm run test:ui` | tylko testy API albo tylko interfejs |
+| `npm run test:headed` | interfejs z widoczną przeglądarką |
+| `npm run test:debug` | tryb krokowy z inspektorem |
+| `npx playwright test --ui` | graficzny tryb Playwright (ponowne uruchamianie, podgląd kroków) |
+| `npx playwright test -g "pełną ścieżkę"` | tylko testy o pasującej nazwie |
+| `npx playwright show-trace test-results/<folder>/trace.zip` | przegląd śladu nieudanego testu |
+
+Zmienne środowiskowe (opcjonalne): `E2E_PYTHON` (inny interpreter Pythona), `E2E_SKIP_BUILD=1` (pomija ponowne budowanie front-endu), `E2E_API_PORT` i `E2E_WEB_PORT` (inne porty), `E2E_NO_VIDEO=1` (wyłącza nagrywanie wideo), `E2E_CHROMIUM_PATH` i `E2E_CHROMIUM_ARGS` (własna przeglądarka, gdy pobieranie przeglądarek Playwright jest zablokowane), `E2E_DEMO_FAILURE=1` (uruchamia celowo nieudany test pokazowy). W PowerShellu: `$env:E2E_SKIP_BUILD="1"; npm test`.
+
+### Raporty i materiały z błędów
+
+| Plik lub folder | Zawartość |
+|---|---|
+| `e2e/playwright-report/` | raport HTML: lista testów, kroki, błędy, czasy (otwórz poleceniem `npm run report`) |
+| `e2e/test-results/junit.xml` | wyniki w formacie JUnit (do narzędzi zewnętrznych) |
+| `e2e/test-results/<test>/` | **tylko dla nieudanych testów:** zrzut ekranu (`test-failed-1.png`), nagranie wideo (`video.webm`, w CI), ślad (`trace.zip`: kroki, migawki strony, żądania sieciowe, konsola) |
+
+### Testy w CI/CD
+
+Job **„Testy E2E i API (Playwright)”** w `.github/workflows/ci.yml` uruchamia się przy każdym pushu i Pull Requeście. Instaluje zależności i przeglądarkę Chromium, uruchamia testy w trybie bezgłowym (headless), a przy błędzie ponawia nieudany test jeden raz. Warto dodać go do wymaganych kontroli w regule ochrony gałęzi `main`, żeby nie dało się scalić kodu z nieprzechodzącymi testami. CD wdraża dopiero po zakończeniu całego CI sukcesem, więc nieprzechodzące testy blokują też wdrożenie.
+
+**Jak czytać wyniki:**
+
+1. Zakładka **Actions**, wybierz przebieg: karta **Summary** zawiera tabelę (zaliczone, nieudane, pominięte, czas) i listę nieudanych testów, a błędy są też adnotacjami w pliku zmian Pull Requesta.
+2. U dołu strony przebiegu są **artefakty** (przechowywane 14 dni): `playwright-report` (raport HTML) i `playwright-wyniki-testow` (zrzuty ekranu, nagrania wideo i ślady nieudanych testów).
+3. Pobrany raport otwórz poleceniem `npx playwright show-report <folder-z-rozpakowanego-archiwum>`, a ślad `npx playwright show-trace trace.zip`.
+
+| Wynik w CI | Znaczenie i co zrobić |
+|---|---|
+| Wszystkie testy zielone | kod spełnia scenariusze API i interfejsu |
+| Nieudany test API | w raporcie widać oczekiwaną i otrzymaną wartość (np. kod 403 zamiast 201). Powtórz lokalnie: `npm run test:api -g "nazwa testu"` |
+| Nieudany test interfejsu | w raporcie wskazany jest krok, który zawiódł, a obok zrzut ekranu, wideo i ślad ze stanem strony. Ślad pokazuje, co użytkownik widział w chwili błędu |
+| Test oznaczony „flaky” | przeszedł dopiero w ponowieniu. Job jest zielony, ale warto zbadać niestabilność (zwykle brakujące oczekiwanie na element) |
+| Błąd uruchamiania usług (timeout webServer) | nie wystartował back-end albo front-end. Przyczyna jest w logu kroku testów (np. błąd migracji lub budowania) |
+| `Executable doesn't exist` | przeglądarki nie są zainstalowane: `npx playwright install` |
+
+**Pokaz materiałów z błędu:** Actions, workflow **CI**, **Run workflow**, zaznacz opcję `demo_failure`. Przebieg celowo zawiedzie jednym testem i zapisze zrzut ekranu, wideo, ślad oraz raport HTML. Takie uruchomienie nie wpływa na wdrożenie (CD reaguje tylko na pushe na `main`).
+
 
 
 ## Praca z repozytorium i CI
