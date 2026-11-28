@@ -8,6 +8,10 @@ from app.core.database import Base
 
 class MLModel(Base):
     __tablename__ = "ml_models"
+    # SQLite domyślnie używa ponownie identyfikatorów usuniętych wierszy. Wpisy historii nie mają klucza obcego
+    # (zostają po usunięciu modelu), więc nowy model odziedziczyłby historię starego. AUTOINCREMENT to wyklucza.
+    # PostgreSQL nie powtarza identyfikatorów, więc ta opcja go nie dotyczy.
+    __table_args__ = {"sqlite_autoincrement": True}
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
