@@ -334,7 +334,6 @@ Job **„Testy E2E i API (Playwright)”** w `.github/workflows/ci.yml` uruchami
 **Pokaz materiałów z błędu:** Actions, workflow **CI**, **Run workflow**, zaznacz opcję `demo_failure`. Przebieg celowo zawiedzie jednym testem i zapisze zrzut ekranu, wideo, ślad oraz raport HTML. Takie uruchomienie nie wpływa na wdrożenie (CD reaguje tylko na pushe na `main`).
 
 
-
 ## Praca z repozytorium i CI
 
 - Gałąź `main` jest chroniona: kod trafia do niej wyłącznie przez Pull Request, po zielonych wynikach wszystkich kontroli.
