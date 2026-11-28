@@ -27,6 +27,7 @@ def upgrade() -> None:
         sa.Column("status", sa.String(length=20), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sqlite_autoincrement=True,  # tylko SQLite: nie używaj ponownie identyfikatorów usuniętych modeli
     )
     op.create_index("ix_ml_models_name", "ml_models", ["name"])
 
