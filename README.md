@@ -3,7 +3,7 @@
 
 [![CI](https://github.com/ERTUK03/model-manager/actions/workflows/ci.yml/badge.svg)](https://github.com/ERTUK03/model-manager/actions/workflows/ci.yml)
 
-Aplikacja webowa do zarządzania katalogiem modeli uczenia maszynowego. Zalogowani użytkownicy przeglądają, wyszukują i filtrują modele oraz pobierają ich pliki. Administrator dodaje, edytuje i usuwa modele, wgrywa pliki, a każda zmiana trafia do historii. Aplikacja działa w chmurze Microsoft Azure i jest wdrażana automatycznie po każdym scaleniu kodu do `main`.
+Aplikacja webowa do zarządzania katalogiem modeli uczenia maszynowego. Zalogowani użytkownicy przeglądają, wyszukują i filtrują modele oraz pobierają ich pliki. Administrator dodaje, edytuje i usuwa modele, wgrywa pliki, a każda zmiana trafia do historii. Aplikacja działa w chmurze Microsoft Azure i jest wdrażana automatycznie po każdym scaleniu kodu do `main`. 
 
 ## Wersja produkcyjna (Live)
 
