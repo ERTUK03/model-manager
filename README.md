@@ -32,6 +32,7 @@ Projekt jest zbudowany w architekturze 3-warstwowej (React, FastAPI, PostgreSQL)
 | Historia zmian modeli (kto, co i kiedy zmienił, w tym zmiany statusu) | ✅ |
 | Upload i pobieranie plików modeli (Azure Blob Storage, podpisane adresy SAS) | ✅ sprawdzone lokalnie z emulatorem Azurite |
 
+
 ## Architektura
 
 ```mermaid
