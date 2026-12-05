@@ -42,7 +42,6 @@ Role użytkowników w aplikacji:
 | Testy | pytest, Vitest, Playwright (API i E2E) |
 | Bezpieczeństwo kodu | Gitleaks, pip-audit, npm audit, Dependabot |
 
-
 ## Architektura
 
 Aplikacja ma trzy warstwy: **Web** (front-end), **App** (back-end API) i **DB** (PostgreSQL). Subskrypcja studencka pozwala na jedno środowisko Container Apps na region, więc Web i App działają w jednym środowisku w podsieci `snet-web`. Rozdziela je ingress: front-end ma ingress zewnętrzny (jedyny publiczny punkt wejścia), a back-end wewnętrzny, bez trasy z Internetu. Baza leży w osobnej, prywatnej podsieci.
